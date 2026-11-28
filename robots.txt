@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://silvapatrick0987654321-lab.github.io/grupos-whats-brasil-/sitemap.xml
