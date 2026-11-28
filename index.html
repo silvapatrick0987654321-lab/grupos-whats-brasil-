@@ -44,7 +44,7 @@
     .toolbar input,.toolbar select,.field input,.field textarea,.field select{border:1px solid var(--line);border-radius:10px;background:#fff;padding:12px 13px;outline:0;color:var(--ink);width:100%}
     .toolbar input{flex:1;min-width:190px}.toolbar select{width:auto;min-width:155px}
     .groups{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-    .group-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;min-height:225px;box-shadow:0 4px 15px rgba(15,70,42,.025)}
+    .group-card.promoted{border:2px solid #e2b84b;box-shadow:0 8px 28px rgba(180,135,25,.13)}.promoted-tag{display:inline-block;background:#fff4cf;color:#876000;border-radius:20px;padding:5px 9px;font-size:10px;font-weight:800;margin-bottom:9px}.group-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;min-height:225px;box-shadow:0 4px 15px rgba(15,70,42,.025)}
     .group-top{display:flex;align-items:center;gap:12px;margin-bottom:13px}
     .group-avatar{width:48px;height:48px;border-radius:14px;background:var(--mint);display:grid;place-items:center;font-size:25px;flex-shrink:0}
     .group-card h3{font-size:16px;margin:0 0 4px}.group-category{font-size:11px;font-weight:700;color:var(--green);background:var(--mint);padding:5px 9px;border-radius:20px;display:inline-block}
@@ -144,6 +144,22 @@
     </div>
   </div>
 
+  <div class="modal" id="promoModal" role="dialog" aria-modal="true" aria-labelledby="promoTitle">
+    <div class="modal-card">
+      <div class="modal-head"><h2 id="promoTitle">Promover grupo</h2><button class="close" onclick="closeModal('promoModal')" aria-label="Fechar">×</button></div>
+      <div class="notice">Escolha um destaque. O gratuito é ativado automaticamente; os pagos são liberados após a confirmação do Pix.</div>
+      <form id="promoForm">
+        <div class="field"><label for="promoGroup">Grupo aprovado *</label><select id="promoGroup" required></select></div>
+        <div class="field"><label for="promoPlan">Plano de destaque *</label><select id="promoPlan" required>
+          <option value="free_1h">Gratuito — 1 hora (até 3 vezes por dia)</option>
+          <option value="paid_10h">10 horas — R$ 5,00</option><option value="paid_24h">24 horas — R$ 12,00</option><option value="paid_3d">3 dias — R$ 30,00</option><option value="paid_7d">7 dias — R$ 70,00</option><option value="paid_30d">30 dias — R$ 100,00</option>
+        </select></div>
+        <div id="pixInstructions" class="notice hidden">Faça o Pix de <b id="pixAmount"></b> para <b>silvapatrick0987654321@gmail.com</b>. Depois, envie o comprovante pelo WhatsApp <b>(54) 99967-2022</b>. O destaque pago começa após sua confirmação.</div>
+        <button class="btn btn-primary" style="width:100%" id="promoSubmit">Continuar</button>
+      </form>
+    </div>
+  </div>
+
   <div class="modal" id="adminModal" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
     <div class="modal-card">
       <div class="modal-head"><h2 id="adminTitle">Painel administrativo</h2><button class="close" onclick="closeModal('adminModal')" aria-label="Fechar">×</button></div>
@@ -158,7 +174,7 @@
       <div id="adminDashboard" class="hidden">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:15px"><span class="small-muted" id="adminIdentity"></span><button class="btn btn-outline" onclick="logoutAdmin()">Sair</button></div>
         <div class="toolbar"><select id="adminStatus" onchange="loadAdminGroups()"><option value="pending">Pendentes</option><option value="approved">Aprovados</option><option value="rejected">Rejeitados</option><option value="all">Todos</option></select><button class="btn btn-light" onclick="loadAdminGroups()">Atualizar</button></div>
-        <div id="adminGroups" class="admin-list">Carregando...</div>
+        <h3 style="margin:22px 0 10px">Pedidos de destaque pagos</h3><div id="adminPromotions" class="admin-list">Carregando...</div><h3 style="margin:22px 0 10px">Grupos</h3><div id="adminGroups" class="admin-list">Carregando...</div>
       </div>
     </div>
   </div>
@@ -173,6 +189,9 @@
 */
 const SUPABASE_URL = "https://tkovoisqiyjkkfcxgawy.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_9sXmI_lv801FwA9q0kLAlg_NwKACO5b";
+const PIX_KEY = "silvapatrick0987654321@gmail.com";
+const WHATSAPP_NUMBER = "5554999672022";
+const PROMO_PLANS = {paid_10h:{amount:500,hours:10,label:"10 horas"},paid_24h:{amount:1200,hours:24,label:"24 horas"},paid_3d:{amount:3000,hours:72,label:"3 dias"},paid_7d:{amount:7000,hours:168,label:"7 dias"},paid_30d:{amount:10000,hours:720,label:"30 dias"}};
 
 const CATEGORIES = [
   {name:"Empregos",emoji:"💼"},{name:"Amizades",emoji:"❤️"},{name:"Games",emoji:"🎮"},
@@ -183,6 +202,7 @@ const CATEGORIES = [
 let supabaseClient = null;
 let selectedCategory = "";
 let approvedGroups = [];
+let activePromotionIds = new Set();
 let toastTimer = null;
 
 function configured(){return SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("COLE_AQUI") && SUPABASE_ANON_KEY.length>20 && !SUPABASE_ANON_KEY.includes("COLE_AQUI")}
@@ -212,17 +232,19 @@ async function loadGroups(){
   list.innerHTML='<div class="empty">Carregando grupos aprovados...</div>';
   const {data,error}=await supabaseClient.from("groups").select("id,name,description,category,region,invite_url,created_at").eq("status","approved").order("created_at",{ascending:false});
   if(error){console.error(error);list.innerHTML='<div class="empty"><b>Não foi possível carregar os grupos.</b>Verifique a configuração do Supabase e as políticas de acesso.</div>';return}
-  approvedGroups=data||[];renderGroups();
+  approvedGroups=data||[];
+  const promoResult=await supabaseClient.from("promotions").select("group_id").eq("status","active").lte("starts_at",new Date().toISOString()).gt("ends_at",new Date().toISOString());
+  activePromotionIds=new Set((promoResult.data||[]).map(p=>p.group_id));renderGroups();
 }
 function renderGroups(){
   const term=(document.getElementById("listSearch").value||"").trim().toLowerCase();
   const category=document.getElementById("categoryFilter").value;
   let items=approvedGroups.filter(g=>(!category||g.category===category)&&(!term||[g.name,g.description,g.category,g.region].join(" ").toLowerCase().includes(term)));
-  if(document.getElementById("sortFilter").value==="name")items.sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+  items.sort((a,b)=>(activePromotionIds.has(b.id)?1:0)-(activePromotionIds.has(a.id)?1:0));if(document.getElementById("sortFilter").value==="name")items.sort((a,b)=>((activePromotionIds.has(b.id)?1:0)-(activePromotionIds.has(a.id)?1:0)) || a.name.localeCompare(b.name,"pt-BR"));
   document.getElementById("resultsCaption").textContent=`${items.length} grupo(s) encontrado(s).`;
   const list=document.getElementById("groupList");
   if(!items.length){list.innerHTML='<div class="empty"><b>Nenhum grupo encontrado por enquanto.</b>Tente outra busca ou envie um grupo para análise.</div>';return}
-  list.innerHTML=items.map(g=>`<article class="group-card"><div class="group-top"><div class="group-avatar">${categoryEmoji(g.category)}</div><div><h3>${escapeHTML(g.name)}</h3><span class="group-category">${escapeHTML(g.category)}</span></div></div><p>${escapeHTML(g.description)}${g.region&&g.region!=="Brasil"?" · "+escapeHTML(g.region):""}</p><div class="group-actions"><a class="btn btn-primary" href="${escapeHTML(g.invite_url)}" target="_blank" rel="noopener noreferrer">Entrar no grupo ↗</a><button class="btn btn-outline" onclick="reportGroup('${escapeJS(g.id)}')">Denunciar</button></div></article>`).join("");
+  list.innerHTML=items.map(g=>`<article class="group-card ${activePromotionIds.has(g.id)?"promoted":""}">${activePromotionIds.has(g.id)?"<span class=\"promoted-tag\">⭐ EM DESTAQUE</span>":""}<div class="group-top"><div class="group-avatar">${categoryEmoji(g.category)}</div><div><h3>${escapeHTML(g.name)}</h3><span class="group-category">${escapeHTML(g.category)}</span></div></div><p>${escapeHTML(g.description)}${g.region&&g.region!=="Brasil"?" · "+escapeHTML(g.region):""}</p><div class="group-actions"><a class="btn btn-primary" href="${escapeHTML(g.invite_url)}" target="_blank" rel="noopener noreferrer">Entrar no grupo ↗</a><button class="btn btn-outline" onclick="reportGroup('${escapeJS(g.id)}')">Denunciar</button></div><button class="btn btn-light" style="margin-top:8px;width:100%" onclick="openPromo('${escapeJS(g.id)}')">⭐ Promover este grupo</button></article>`).join("");
 }
 
 document.getElementById("submitForm").addEventListener("submit",async e=>{
@@ -238,6 +260,45 @@ document.getElementById("submitForm").addEventListener("submit",async e=>{
   e.target.reset();closeModal("submitModal");showToast("Grupo enviado! Ele ficará aguardando aprovação."); 
 });
 
+function openPromo(groupId){
+  const select=document.getElementById("promoGroup");
+  select.innerHTML=approvedGroups.map(g=>`<option value="${escapeHTML(g.id)}" ${g.id===groupId?"selected":""}>${escapeHTML(g.name)}</option>`).join("");
+  if(!approvedGroups.length){showToast("Não há grupos aprovados para promover.");return}
+  updatePromoInfo();openModal("promoModal");
+}
+function updatePromoInfo(){
+  const plan=document.getElementById("promoPlan").value,box=document.getElementById("pixInstructions"),btn=document.getElementById("promoSubmit");
+  if(plan==="free_1h"){box.classList.add("hidden");btn.textContent="Ativar destaque gratuito";}
+  else{box.classList.remove("hidden");document.getElementById("pixAmount").textContent="R$ "+(PROMO_PLANS[plan].amount/100).toFixed(2).replace(".",",");btn.textContent="Gerar pedido e enviar comprovante";}
+}
+document.getElementById("promoPlan").addEventListener("change",updatePromoInfo);
+document.getElementById("promoForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(!supabaseClient){showToast("Portal sem conexão com o banco.");return}
+  const groupId=document.getElementById("promoGroup").value,plan=document.getElementById("promoPlan").value,btn=document.getElementById("promoSubmit");btn.disabled=true;
+  if(plan==="free_1h"){
+    const {error}=await supabaseClient.rpc("request_free_promotion",{p_group_id:groupId});btn.disabled=false;
+    if(error){showToast(error.message.includes("3 destaques")?"Este grupo já usou os 3 destaques gratuitos de hoje.":error.message);return}
+    closeModal("promoModal");showToast("Destaque gratuito ativado por 1 hora!");await loadGroups();return;
+  }
+  const p=PROMO_PLANS[plan];
+  const orderId=crypto.randomUUID();
+  const {error}=await supabaseClient.from("promotions").insert({id:orderId,group_id:groupId,plan_key:plan,amount_cents:p.amount,duration_hours:p.hours,status:"pending_payment"});
+  btn.disabled=false;
+  if(error){console.error(error);showToast("Não foi possível gerar o pedido. Execute o SQL de promoções no Supabase.");return}
+  const group=approvedGroups.find(g=>g.id===groupId);
+  const msg=`Olá! Quero promover o grupo "${group?.name||""}". Plano: ${p.label}. Valor: R$ ${(p.amount/100).toFixed(2).replace(".",",")}. Pedido: ${orderId}. Vou enviar o comprovante do Pix.`;
+  closeModal("promoModal");window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`,"_blank");showToast("Pedido criado! Faça o Pix e envie o comprovante no WhatsApp.");loadAdminPromotions();
+});
+async function loadAdminPromotions(){
+  const el=document.getElementById("adminPromotions");if(!el||!supabaseClient)return;
+  const {data,error}=await supabaseClient.from("promotions").select("id,group_id,plan_key,amount_cents,duration_hours,created_at").eq("status","pending_payment").order("created_at",{ascending:true});
+  if(error){el.innerHTML='<div class="empty">Execute o SQL de promoções no Supabase para habilitar esta área.</div>';return}
+  if(!data?.length){el.innerHTML='<div class="empty">Nenhum pagamento aguardando confirmação.</div>';return}
+  el.innerHTML=data.map(p=>{const g=approvedGroups.find(x=>x.id===p.group_id);return `<div class="admin-item"><h4>${escapeHTML(g?.name||"Grupo")}</h4><p>Plano: ${escapeHTML(PROMO_PLANS[p.plan_key]?.label||p.plan_key)} · R$ ${(p.amount_cents/100).toFixed(2).replace(".",",")}<br>Pedido: ${escapeHTML(p.id)}</p><div class="admin-actions"><button class="btn btn-primary" onclick="activatePromotion('${escapeJS(p.id)}')">Confirmar Pix e ativar</button><button class="btn btn-outline" onclick="rejectPromotion('${escapeJS(p.id)}')">Recusar</button></div></div>`}).join("");
+}
+async function activatePromotion(id){if(!confirm("Você conferiu o Pix recebido e deseja ativar este destaque?"))return;const {error}=await supabaseClient.rpc("activate_paid_promotion",{p_promotion_id:id});if(error){showToast(error.message);return}showToast("Pagamento confirmado e destaque ativado!");loadAdminPromotions();loadGroups()}
+async function rejectPromotion(id){if(!confirm("Recusar este pedido de destaque?"))return;const {error}=await supabaseClient.from("promotions").update({status:"rejected"}).eq("id",id);if(error){showToast("Não foi possível recusar o pedido.");return}showToast("Pedido recusado.");loadAdminPromotions()}
+
 document.getElementById("loginForm").addEventListener("submit",async e=>{
   e.preventDefault();if(!supabaseClient){showToast("Configure primeiro a conexão Supabase.");return}
   const email=document.getElementById("adminEmail").value,password=document.getElementById("adminPassword").value;
@@ -250,7 +311,7 @@ async function checkAdmin(){
   if(!user){document.getElementById("adminLogin").classList.remove("hidden");document.getElementById("adminDashboard").classList.add("hidden");return}
   const {data,error}=await supabaseClient.rpc("is_admin");
   if(error||data!==true){await supabaseClient.auth.signOut();showToast("Esta conta não tem permissão de administrador.");return}
-  document.getElementById("adminLogin").classList.add("hidden");document.getElementById("adminDashboard").classList.remove("hidden");document.getElementById("adminIdentity").textContent=user.email||"Administrador";loadAdminGroups();
+  document.getElementById("adminLogin").classList.add("hidden");document.getElementById("adminDashboard").classList.remove("hidden");document.getElementById("adminIdentity").textContent=user.email||"Administrador";loadAdminGroups();loadAdminPromotions();
 }
 async function logoutAdmin(){await supabaseClient.auth.signOut();document.getElementById("adminDashboard").classList.add("hidden");document.getElementById("adminLogin").classList.remove("hidden");showToast("Sessão encerrada.")}
 async function loadAdminGroups(){
@@ -271,7 +332,7 @@ async function reportGroup(id){
   const {error}=await supabaseClient.from("reports").insert({group_id:id,reason:reason.trim().slice(0,300)});
   if(error){showToast("Não foi possível registrar a denúncia.");return}showToast("Denúncia enviada para análise. Obrigado!");
 }
-initCategories();
+initCategories();updatePromoInfo();
 if(supabaseClient){loadGroups();supabaseClient.auth.getSession().then(({data})=>{if(data.session)checkAdmin()})}
 else{document.getElementById("groupList").innerHTML='<div class="empty"><b>Configure o Supabase para ativar o portal.</b>O visual já está pronto. Siga o guia de instalação para habilitar os cadastros e o painel.</div>'}
 </script>
