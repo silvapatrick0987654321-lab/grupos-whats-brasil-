@@ -1,0 +1,325 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#075E36">
+  <meta name="description" content="Encontre grupos de WhatsApp de amizades, empregos, estudos, jogos e muito mais.">
+  <title>Grupos Whats Brasil | Encontre seu grupo</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f7f6;
+      color: #17231c;
+    }
+
+    header {
+      background: #075e36;
+      color: white;
+      padding: 20px 7%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+
+    .logo {
+      font-size: 21px;
+      font-weight: bold;
+    }
+
+    .logo span {
+      color: #8df0b0;
+    }
+
+    nav a {
+      color: white;
+      text-decoration: none;
+      margin-left: 18px;
+      font-size: 14px;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #064e2e, #0b8b50);
+      color: white;
+      padding: 75px 20px;
+      text-align: center;
+    }
+
+    .hero h1 {
+      font-size: clamp(30px, 5vw, 45px);
+      margin-bottom: 15px;
+    }
+
+    .hero p {
+      color: #d9f5e4;
+      margin-bottom: 28px;
+      line-height: 1.6;
+    }
+
+    .search {
+      max-width: 580px;
+      margin: auto;
+      display: flex;
+      background: white;
+      border-radius: 10px;
+      padding: 6px;
+    }
+
+    .search input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      padding: 13px;
+      font-size: 15px;
+    }
+
+    .search button, .submit {
+      background: #16a05a;
+      color: white;
+      border: none;
+      border-radius: 7px;
+      padding: 13px 20px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 45px auto;
+      padding: 0 20px;
+    }
+
+    .section-title {
+      margin-bottom: 22px;
+    }
+
+    .categories {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 15px;
+      margin-bottom: 50px;
+    }
+
+    .category {
+      background: white;
+      border: 1px solid #e7eee9;
+      border-radius: 12px;
+      padding: 23px 10px;
+      text-align: center;
+      cursor: pointer;
+      font-weight: bold;
+      transition: .2s;
+    }
+
+    .category:hover {
+      border-color: #16a05a;
+      transform: translateY(-3px);
+    }
+
+    .category span {
+      display: block;
+      font-size: 28px;
+      margin-bottom: 10px;
+    }
+
+    .groups {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 18px;
+    }
+
+    .group {
+      background: white;
+      padding: 23px;
+      border-radius: 12px;
+      border: 1px solid #e7eee9;
+    }
+
+    .group .emoji {
+      font-size: 32px;
+      margin-bottom: 12px;
+    }
+
+    .group h3 {
+      margin-bottom: 9px;
+    }
+
+    .group p {
+      color: #718078;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .tag {
+      display: inline-block;
+      background: #e5f6eb;
+      color: #08763d;
+      border-radius: 20px;
+      padding: 5px 10px;
+      font-size: 12px;
+      margin: 14px 0;
+    }
+
+    .join {
+      display: block;
+      text-align: center;
+      background: #16a05a;
+      color: white;
+      padding: 12px;
+      border-radius: 7px;
+      text-decoration: none;
+      font-weight: bold;
+    }
+
+    .empty {
+      color: #718078;
+      text-align: center;
+      grid-column: 1 / -1;
+      padding: 35px;
+    }
+
+    .publish {
+      background: #e6f5eb;
+      border-radius: 15px;
+      padding: 35px 20px;
+      text-align: center;
+      margin-top: 50px;
+    }
+
+    .publish p {
+      color: #617268;
+      margin: 12px 0 20px;
+    }
+
+    footer {
+      background: #073b26;
+      color: #d4e7dc;
+      text-align: center;
+      padding: 30px 15px;
+      margin-top: 60px;
+      font-size: 13px;
+    }
+
+    @media(max-width:600px) {
+      header {
+        justify-content: center;
+        text-align: center;
+      }
+      nav a {
+        margin: 0 7px;
+      }
+      .hero {
+        padding: 55px 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">💬 GRUPOS <span>WHATS BRASIL</span></div>
+  <nav>
+    <a href="#categorias">Categorias</a>
+    <a href="#grupos">Grupos</a>
+    <a href="#divulgar">Divulgar</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <h1>Encontre seu próximo grupo!</h1>
+  <p>Descubra comunidades do WhatsApp de todo o Brasil.</p>
+
+  <div class="search">
+    <input id="search" type="text"
+      placeholder="O que você está procurando?">
+    <button onclick="searchGroups()">Buscar</button>
+  </div>
+</section>
+
+<main>
+  <section id="categorias">
+    <h2 class="section-title">Explore categorias</h2>
+    <div class="categories">
+      <div class="category" onclick="filterGroups('Empregos')">
+        <span>💼</span>Empregos
+      </div>
+      <div class="category" onclick="filterGroups('Amizades')">
+        <span>❤️</span>Amizades
+      </div>
+      <div class="category" onclick="filterGroups('Games')">
+        <span>🎮</span>Games
+      </div>
+      <div class="category" onclick="filterGroups('Compras')">
+        <span>🛍️</span>Compras e vendas
+      </div>
+      <div class="category" onclick="filterGroups('Estudos')">
+        <span>📚</span>Estudos
+      </div>
+      <div class="category" onclick="filterGroups('Esportes')">
+        <span>⚽</span>Esportes
+      </div>
+      <div class="category" onclick="filterGroups('Tecnologia')">
+        <span>💻</span>Tecnologia
+      </div>
+      <div class="category" onclick="filterGroups('Música')">
+        <span>🎵</span>Música
+      </div>
+      <div class="category" onclick="filterGroups('Religião')">
+        <span>🙏</span>Religião
+      </div>
+      <div class="category" onclick="filterGroups('Outros')">
+        <span>🌎</span>Outros
+      </div>
+    </div>
+  </section>
+
+  <section id="grupos">
+    <h2 class="section-title">Grupos disponíveis</h2>
+    <div class="groups" id="groupList">
+      <p class="empty">Em breve, novos grupos serão publicados!</p>
+    </div>
+  </section>
+
+  <section class="publish" id="divulgar">
+    <h2>Tem um grupo no WhatsApp?</h2>
+    <p>Envie seu grupo para divulgação gratuita no nosso portal.</p>
+    <a class="join" href="https://wa.me/?text=Olá!%20Quero%20divulgar%20meu%20grupo%20no%20Grupos%20Whats%20Brasil."
+      target="_blank">Enviar meu grupo</a>
+  </section>
+</main>
+
+<footer>
+  <p>© 2026 Grupos Whats Brasil</p>
+  <p>Conectando pessoas e comunidades de todo o Brasil.</p>
+</footer>
+
+<script>
+  function searchGroups() {
+    const term = document.getElementById('search').value.toLowerCase();
+    document.querySelectorAll('.group').forEach(group => {
+      group.style.display =
+        group.innerText.toLowerCase().includes(term) ? '' : 'none';
+    });
+  }
+
+  function filterGroups(category) {
+    document.getElementById('search').value = category;
+    searchGroups();
+    document.getElementById('grupos').scrollIntoView({
+      behavior: 'smooth'
+    });
+  }
+</script>
+
+</body>
+</html>
