@@ -78,7 +78,8 @@
       <a class="brand" href="#"><span class="brand-icon">☏</span><span>GRUPOS <span>WHATS BRASIL</span></span></a>
       <nav class="navlinks">
         <a href="#categorias">Categorias</a><a href="#grupos">Explorar grupos</a><a href="#como-funciona">Como funciona</a>
-        <button class="btn btn-primary" onclick="openModal('submitModal')">＋ Divulgar grupo</button>
+        <button class="btn btn-outline" id="accountButton" onclick="openAccount()">Entrar / cadastro</button>
+        <button class="btn btn-primary" onclick="openSubmit()">＋ Divulgar grupo</button>
       </nav>
     </div>
   </header>
@@ -126,6 +127,16 @@
 
   <footer><div class="footer-inner"><div><a class="brand" href="#" style="color:#fff"><span class="brand-icon">☏</span><span>GRUPOS <span>WHATS BRASIL</span></span></a><p>Encontre comunidades e interesses em comum.<br>O portal não é afiliado ao WhatsApp ou à Meta.</p></div><div class="footer-links"><a href="#categorias">Categorias</a><a href="#grupos">Grupos</a><a href="#" onclick="openModal('adminModal');return false">Área administrativa</a></div></div></footer>
 
+  <div class="modal" id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+    <div class="modal-card"><div class="modal-head"><h2 id="accountTitle">Minha conta</h2><button class="close" onclick="closeModal('accountModal')">×</button></div>
+      <div id="accountLogged" class="hidden"><p id="accountEmail" class="notice"></p><h3>Meus grupos</h3><div id="myGroups" class="admin-list"></div><button class="btn btn-outline" style="width:100%;margin-top:14px" onclick="logoutUser()">Sair da conta</button></div>
+      <div id="accountForms"><div class="notice">Crie uma conta para divulgar seus grupos e gerenciar os destaques. Você não precisa de conta para entrar em qualquer grupo.</div>
+        <form id="signupForm"><h3>Criar cadastro</h3><div class="field"><label>E-mail</label><input id="signupEmail" type="email" required autocomplete="email"></div><div class="field"><label>Senha (mínimo 6 caracteres)</label><input id="signupPassword" type="password" minlength="6" required autocomplete="new-password"></div><button class="btn btn-primary" style="width:100%">Criar conta</button></form>
+        <hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><form id="userLoginForm"><h3>Já tenho cadastro</h3><div class="field"><label>E-mail</label><input id="userEmail" type="email" required autocomplete="email"></div><div class="field"><label>Senha</label><input id="userPassword" type="password" required autocomplete="current-password"></div><button class="btn btn-outline" style="width:100%">Entrar</button></form>
+      </div>
+    </div>
+  </div>
+
   <div class="modal" id="submitModal" role="dialog" aria-modal="true" aria-labelledby="submitTitle">
     <div class="modal-card">
       <div class="modal-head"><h2 id="submitTitle">Divulgar meu grupo</h2><button class="close" onclick="closeModal('submitModal')" aria-label="Fechar">×</button></div>
@@ -154,7 +165,7 @@
           <option value="free_1h">Gratuito — 1 hora (até 3 vezes por dia)</option>
           <option value="paid_10h">10 horas — R$ 5,00</option><option value="paid_24h">24 horas — R$ 12,00</option><option value="paid_3d">3 dias — R$ 30,00</option><option value="paid_7d">7 dias — R$ 70,00</option><option value="paid_30d">30 dias — R$ 100,00</option>
         </select></div>
-        <div id="pixInstructions" class="notice hidden">Faça o Pix de <b id="pixAmount"></b> para <b>silvapatrick0987654321@gmail.com</b>. Depois, envie o comprovante pelo WhatsApp <b>(54) 99967-2022</b>. O destaque pago começa após sua confirmação.</div>
+        <div id="pixInstructions" class="notice hidden"><div style="font-size:12px;margin-bottom:6px">VALOR DO PLANO</div><div id="pixAmount" style="font-size:25px;font-weight:800;color:#075e36;margin-bottom:14px"></div><div style="font-size:12px;margin-bottom:6px">CHAVE PIX (E-MAIL)</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #b8dfc7;border-radius:10px;padding:11px"><b id="pixKeyText" style="flex:1;overflow-wrap:anywhere">silvapatrick0987654321@gmail.com</b><button type="button" class="btn btn-primary" onclick="copyPixKey()">📋 Copiar chave Pix</button></div><p style="margin:12px 0 0">Depois, envie o comprovante pelo WhatsApp <b>(54) 99967-2022</b>. O destaque pago começa após sua confirmação.</p></div>
         <button class="btn btn-primary" style="width:100%" id="promoSubmit">Continuar</button>
       </form>
     </div>
@@ -204,6 +215,7 @@ let selectedCategory = "";
 let approvedGroups = [];
 let activePromotionIds = new Set();
 let toastTimer = null;
+let currentUser = null;
 
 function configured(){return SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("COLE_AQUI") && SUPABASE_ANON_KEY.length>20 && !SUPABASE_ANON_KEY.includes("COLE_AQUI")}
 if(configured() && window.supabase){supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY)}
@@ -230,7 +242,7 @@ async function loadGroups(){
   const list=document.getElementById("groupList");
   if(!supabaseClient){list.innerHTML='<div class="empty"><b>Portal quase pronto!</b>O administrador precisa configurar a conexão gratuita com o Supabase para carregar e receber grupos.</div>';document.getElementById("resultsCaption").textContent="Aguardando configuração do banco de dados.";return}
   list.innerHTML='<div class="empty">Carregando grupos aprovados...</div>';
-  const {data,error}=await supabaseClient.from("groups").select("id,name,description,category,region,invite_url,created_at").eq("status","approved").order("created_at",{ascending:false});
+  const {data,error}=await supabaseClient.from("groups").select("id,name,description,category,region,invite_url,created_at,owner_id").eq("status","approved").order("created_at",{ascending:false});
   if(error){console.error(error);list.innerHTML='<div class="empty"><b>Não foi possível carregar os grupos.</b>Verifique a configuração do Supabase e as políticas de acesso.</div>';return}
   approvedGroups=data||[];
   const promoResult=await supabaseClient.from("promotions").select("group_id").eq("status","active").lte("starts_at",new Date().toISOString()).gt("ends_at",new Date().toISOString());
@@ -244,8 +256,17 @@ function renderGroups(){
   document.getElementById("resultsCaption").textContent=`${items.length} grupo(s) encontrado(s).`;
   const list=document.getElementById("groupList");
   if(!items.length){list.innerHTML='<div class="empty"><b>Nenhum grupo encontrado por enquanto.</b>Tente outra busca ou envie um grupo para análise.</div>';return}
-  list.innerHTML=items.map(g=>`<article class="group-card ${activePromotionIds.has(g.id)?"promoted":""}">${activePromotionIds.has(g.id)?"<span class=\"promoted-tag\">⭐ EM DESTAQUE</span>":""}<div class="group-top"><div class="group-avatar">${categoryEmoji(g.category)}</div><div><h3>${escapeHTML(g.name)}</h3><span class="group-category">${escapeHTML(g.category)}</span></div></div><p>${escapeHTML(g.description)}${g.region&&g.region!=="Brasil"?" · "+escapeHTML(g.region):""}</p><div class="group-actions"><a class="btn btn-primary" href="${escapeHTML(g.invite_url)}" target="_blank" rel="noopener noreferrer">Entrar no grupo ↗</a><button class="btn btn-outline" onclick="reportGroup('${escapeJS(g.id)}')">Denunciar</button></div><button class="btn btn-light" style="margin-top:8px;width:100%" onclick="openPromo('${escapeJS(g.id)}')">⭐ Promover este grupo</button></article>`).join("");
+  list.innerHTML=items.map(g=>`<article class="group-card ${activePromotionIds.has(g.id)?"promoted":""}">${activePromotionIds.has(g.id)?"<span class=\"promoted-tag\">⭐ EM DESTAQUE</span>":""}<div class="group-top"><div class="group-avatar">${categoryEmoji(g.category)}</div><div><h3>${escapeHTML(g.name)}</h3><span class="group-category">${escapeHTML(g.category)}</span></div></div><p>${escapeHTML(g.description)}${g.region&&g.region!=="Brasil"?" · "+escapeHTML(g.region):""}</p><div class="group-actions"><a class="btn btn-primary" href="${escapeHTML(g.invite_url)}" target="_blank" rel="noopener noreferrer">Entrar no grupo ↗</a><button class="btn btn-outline" onclick="reportGroup('${escapeJS(g.id)}')">Denunciar</button></div>${currentUser && g.owner_id===currentUser.id?`<button class="btn btn-light" style="margin-top:8px;width:100%" onclick="openPromo('${escapeJS(g.id)}')">⭐ Promover meu grupo</button>`:""}</article>`).join("");
 }
+
+async function refreshUser(){if(!supabaseClient)return;const {data:{user}}=await supabaseClient.auth.getUser();currentUser=user||null;const b=document.getElementById("accountButton");if(b)b.textContent=currentUser?"Minha conta":"Entrar / cadastro";}
+function openAccount(){refreshUser().then(()=>{document.getElementById("accountForms").classList.toggle("hidden",!!currentUser);document.getElementById("accountLogged").classList.toggle("hidden",!currentUser);if(currentUser){document.getElementById("accountEmail").textContent="Conectado como "+currentUser.email;loadMyGroups()}openModal("accountModal")})}
+function openSubmit(){if(!currentUser){showToast("Faça seu cadastro ou entre para divulgar um grupo.");openAccount();return}openModal("submitModal")}
+async function loadMyGroups(){const el=document.getElementById("myGroups");const {data,error}=await supabaseClient.from("groups").select("id,name,status,category").eq("owner_id",currentUser.id).order("created_at",{ascending:false});if(error){el.textContent="Não foi possível carregar seus grupos.";return}if(!data?.length){el.innerHTML='<div class="empty">Você ainda não cadastrou grupos.</div>';return}el.innerHTML=data.map(g=>`<div class="admin-item"><b>${escapeHTML(g.name)}</b><p>${escapeHTML(g.category)} · ${g.status==="approved"?"Aprovado":g.status==="pending"?"Em análise":"Rejeitado"}</p>${g.status==="approved"?`<button class="btn btn-light" onclick="closeModal('accountModal');openPromo('${escapeJS(g.id)}')">⭐ Promover meu grupo</button>`:""}</div>`).join("")}
+async function logoutUser(){await supabaseClient.auth.signOut();currentUser=null;closeModal("accountModal");await refreshUser();showToast("Você saiu da sua conta.");renderGroups()}
+async function copyPixKey(){try{await navigator.clipboard.writeText(PIX_KEY);showToast("Chave Pix copiada!")}catch(e){const t=document.createElement("textarea");t.value=PIX_KEY;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();showToast("Chave Pix copiada!")}}
+document.getElementById("signupForm").addEventListener("submit",async e=>{e.preventDefault();const email=document.getElementById("signupEmail").value.trim(),password=document.getElementById("signupPassword").value;const {data,error}=await supabaseClient.auth.signUp({email,password});if(error){showToast(error.message);return}if(data.session){await refreshUser();showToast("Cadastro criado! Você já está conectado.");openAccount()}else showToast("Cadastro iniciado! Confirme seu e-mail e depois entre na conta.")});
+document.getElementById("userLoginForm").addEventListener("submit",async e=>{e.preventDefault();const {error}=await supabaseClient.auth.signInWithPassword({email:document.getElementById("userEmail").value.trim(),password:document.getElementById("userPassword").value});if(error){showToast("E-mail ou senha inválidos.");return}await refreshUser();showToast("Login realizado!");openAccount();renderGroups()});
 
 document.getElementById("submitForm").addEventListener("submit",async e=>{
   e.preventDefault();
@@ -254,15 +275,18 @@ document.getElementById("submitForm").addEventListener("submit",async e=>{
   if(description.length<20){showToast("A descrição precisa ter pelo menos 20 caracteres.");return}
   if(!validInvite(invite_url)){showToast("Informe um link válido: https://chat.whatsapp.com/...");return}
   const button=document.getElementById("submitButton");button.disabled=true;button.textContent="Enviando...";
-  const {error}=await supabaseClient.from("groups").insert({name,category,description,region,invite_url,status:"pending"});
+  if(!currentUser){button.disabled=false;button.textContent="Enviar para aprovação";showToast("Entre ou crie uma conta para divulgar seu grupo.");closeModal("submitModal");openAccount();return}
+  const {error}=await supabaseClient.from("groups").insert({name,category,description,region,invite_url,status:"pending",owner_id:currentUser.id});
   button.disabled=false;button.textContent="Enviar para aprovação";
   if(error){console.error(error);showToast("Não foi possível enviar. Verifique os dados e tente novamente.");return}
   e.target.reset();closeModal("submitModal");showToast("Grupo enviado! Ele ficará aguardando aprovação."); 
 });
 
 function openPromo(groupId){
+  if(!currentUser){showToast("Entre na sua conta para promover seu grupo.");openAccount();return}
+  const owned=approvedGroups.filter(g=>g.owner_id===currentUser.id);if(!owned.some(g=>g.id===groupId)){showToast("Você só pode promover grupos da sua conta.");return}
   const select=document.getElementById("promoGroup");
-  select.innerHTML=approvedGroups.map(g=>`<option value="${escapeHTML(g.id)}" ${g.id===groupId?"selected":""}>${escapeHTML(g.name)}</option>`).join("");
+  select.innerHTML=approvedGroups.filter(g=>g.owner_id===currentUser.id).map(g=>`<option value="${escapeHTML(g.id)}" ${g.id===groupId?"selected":""}>${escapeHTML(g.name)}</option>`).join("");
   if(!approvedGroups.length){showToast("Não há grupos aprovados para promover.");return}
   updatePromoInfo();openModal("promoModal");
 }
@@ -282,7 +306,7 @@ document.getElementById("promoForm").addEventListener("submit",async e=>{
   }
   const p=PROMO_PLANS[plan];
   const orderId=crypto.randomUUID();
-  const {error}=await supabaseClient.from("promotions").insert({id:orderId,group_id:groupId,plan_key:plan,amount_cents:p.amount,duration_hours:p.hours,status:"pending_payment"});
+  const {error}=await supabaseClient.from("promotions").insert({id:orderId,group_id:groupId,plan_key:plan,amount_cents:p.amount,duration_hours:p.hours,status:"pending_payment",owner_id:currentUser.id});
   btn.disabled=false;
   if(error){console.error(error);showToast("Não foi possível gerar o pedido. Execute o SQL de promoções no Supabase.");return}
   const group=approvedGroups.find(g=>g.id===groupId);
@@ -333,7 +357,7 @@ async function reportGroup(id){
   if(error){showToast("Não foi possível registrar a denúncia.");return}showToast("Denúncia enviada para análise. Obrigado!");
 }
 initCategories();updatePromoInfo();
-if(supabaseClient){loadGroups();supabaseClient.auth.getSession().then(({data})=>{if(data.session)checkAdmin()})}
+if(supabaseClient){loadGroups();supabaseClient.auth.getSession().then(async({data})=>{await refreshUser();renderGroups();if(data.session)checkAdmin()});supabaseClient.auth.onAuthStateChange(async()=>{await refreshUser();renderGroups()})}
 else{document.getElementById("groupList").innerHTML='<div class="empty"><b>Configure o Supabase para ativar o portal.</b>O visual já está pronto. Siga o guia de instalação para habilitar os cadastros e o painel.</div>'}
 </script>
 </body>
